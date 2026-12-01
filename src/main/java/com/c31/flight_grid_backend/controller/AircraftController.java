@@ -1,20 +1,16 @@
 package com.c31.flight_grid_backend.controller;
 
 import com.c31.flight_grid_backend.dto.request.UpdateAircraftSpeedRequest;
-import com.c31.flight_grid_backend.entity.User;
 import com.c31.flight_grid_backend.model.Aircraft;
 import com.c31.flight_grid_backend.model.Point;
-import com.c31.flight_grid_backend.repository.UserRepo;
 import com.c31.flight_grid_backend.service.impl.AircraftService;
 
 import lombok.RequiredArgsConstructor;
 
-import org.springframework.http.ResponseEntity;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
-import org.springframework.web.server.ResponseStatusException;
 
-import java.security.Principal;
 import java.util.List;
 
 @RestController
@@ -23,7 +19,6 @@ import java.util.List;
 public class AircraftController {
 
     private final AircraftService aircraftService;
-    private final UserRepo userRepository;
 
     // ==================== GET ====================
 
@@ -37,7 +32,7 @@ public class AircraftController {
 
     @GetMapping("/{id}")
     public ResponseEntity<Aircraft> getAircraftById(
-            @PathVariable String id
+            @PathVariable("id") String id
     ) {
 
         return ResponseEntity.ok(
@@ -46,20 +41,15 @@ public class AircraftController {
     }
 
     @GetMapping("/mine")
-    public ResponseEntity<List<Aircraft>> getMyAircrafts(
-            Principal principal
-    ) {
-
+    public ResponseEntity<List<Aircraft>> getMyAircrafts() {
         return ResponseEntity.ok(
-                aircraftService.getAircraftsByUserId(
-                        getCurrentUserId(principal)
-                )
+                aircraftService.getMyAircrafts()
         );
     }
 
     @GetMapping("/{id}/exists")
     public ResponseEntity<Boolean> existsById(
-            @PathVariable String id
+            @PathVariable("id") String id
     ) {
 
         return ResponseEntity.ok(
@@ -71,50 +61,34 @@ public class AircraftController {
 
     @PostMapping
     public ResponseEntity<Aircraft> addAircraft(
-            @RequestBody Aircraft aircraft,
-            Principal principal
+            @RequestBody Aircraft aircraft
     ) {
-
-        Aircraft result = aircraftService.addAircraft(
-                aircraft,
-                getCurrentUserId(principal),
-                getCurrentUser(principal).getUsername()
-        );
-
         return ResponseEntity
                 .status(HttpStatus.CREATED)
-                .body(result);
+                .body(aircraftService.addAircraft(aircraft));
     }
 
     // ==================== ADD POINT ====================
 
     @PostMapping("/{id}/points")
     public ResponseEntity<Aircraft> addPoint(
-            @PathVariable String id,
-            @RequestBody Point point,
-            Principal principal
+            @PathVariable("id") String id,
+            @RequestBody Point point
     ) {
-
         return ResponseEntity.ok(
-                aircraftService.addPoint(
-                        id,
-                        point,
-                        getCurrentUserId(principal)
-                )
+                aircraftService.addPoint(id, point)
         );
     }
 
     // ==================== UNDO POINT ====================
 
+    // ==================== UNDO POINT ====================
+
     @DeleteMapping("/{id}/points/last")
     public ResponseEntity<Aircraft> undoPoint(
-            @PathVariable("id") String id,
-            Principal principal
+            @PathVariable("id") String id
     ) {
-        Aircraft aircraft = aircraftService.undoPoint(
-                id,
-                getCurrentUserId(principal)
-        );
+        Aircraft aircraft = aircraftService.undoPoint(id);
 
         if (aircraft == null) {
             return ResponseEntity.noContent().build();
@@ -122,18 +96,15 @@ public class AircraftController {
 
         return ResponseEntity.ok(aircraft);
     }
+
+// ==================== DELETE POINT ====================
 
     @DeleteMapping("/{id}/points/{index}")
     public ResponseEntity<Aircraft> deletePoint(
             @PathVariable("id") String id,
-            @PathVariable("index") int index,
-            Principal principal
+            @PathVariable("index") int index
     ) {
-        Aircraft aircraft = aircraftService.deletePoint(
-                id,
-                index,
-                getCurrentUserId(principal)
-        );
+        Aircraft aircraft = aircraftService.deletePoint(id, index);
 
         if (aircraft == null) {
             return ResponseEntity.noContent().build();
@@ -142,70 +113,37 @@ public class AircraftController {
         return ResponseEntity.ok(aircraft);
     }
 
+// ==================== CLEAR POINTS ====================
+
     @DeleteMapping("/{id}/points")
     public ResponseEntity<Void> clearPoints(
-            @PathVariable("id") String id,
-            Principal principal
+            @PathVariable("id") String id
     ) {
-        aircraftService.clearPoints(
-                id,
-                getCurrentUserId(principal)
-        );
+        aircraftService.clearPoints(id);
 
         return ResponseEntity.noContent().build();
     }
 
-    // ==================== DELETE AIRCRAFT ====================
+// ==================== DELETE AIRCRAFT ====================
 
     @DeleteMapping("/{id}")
     public ResponseEntity<Void> deleteAircraft(
-            @PathVariable String id,
-            Principal principal
+            @PathVariable("id") String id
     ) {
-
-        aircraftService.deleteAircraft(
-                id,
-                getCurrentUserId(principal)
-        );
+        aircraftService.deleteAircraft(id);
 
         return ResponseEntity.noContent().build();
     }
+
+// ==================== UPDATE SPEED ====================
+
     @PatchMapping("/{id}/speed")
     public ResponseEntity<Aircraft> updateSpeed(
             @PathVariable("id") String id,
-            @RequestBody UpdateAircraftSpeedRequest request,
-            Principal principal
+            @RequestBody UpdateAircraftSpeedRequest request
     ) {
-        Long userId = getCurrentUserId(principal);
-
-        Aircraft aircraft = aircraftService.updateSpeed(
-                id,
-                request.getSpeed(),
-                userId
+        return ResponseEntity.ok(
+                aircraftService.updateSpeed(id, request.getSpeed())
         );
-
-        return ResponseEntity.ok(aircraft);
-    }
-    // ==================== CURRENT USER ====================
-
-    private User getCurrentUser(Principal principal) {
-
-        if (principal == null) {
-            throw new ResponseStatusException(
-                    HttpStatus.UNAUTHORIZED,
-                    "Bạn chưa đăng nhập"
-            );
-        }
-
-        return userRepository
-                .findByUsername(principal.getName())
-                .orElseThrow(() -> new ResponseStatusException(
-                        HttpStatus.UNAUTHORIZED,
-                        "Không tìm thấy người dùng"
-                ));
-    }
-
-    private Long getCurrentUserId(Principal principal) {
-        return getCurrentUser(principal).getId();
     }
 }

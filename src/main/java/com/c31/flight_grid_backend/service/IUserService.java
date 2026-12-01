@@ -28,4 +28,7 @@ public interface IUserService extends UserDetailsService {
     UserResponse getInfo();
 
     List<User> getAllUser();
+    User getCurrentUser();
+
+    Long getCurrentUserId();
 }

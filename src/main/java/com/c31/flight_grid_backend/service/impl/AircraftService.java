@@ -1,12 +1,14 @@
 package com.c31.flight_grid_backend.service.impl;
 
 import com.c31.flight_grid_backend.common.AircraftEventType;
+import com.c31.flight_grid_backend.entity.User;
 import com.c31.flight_grid_backend.exception.ResourceNotFoundException;
 import com.c31.flight_grid_backend.exception.UnauthorizedException;
 import com.c31.flight_grid_backend.model.Aircraft;
 import com.c31.flight_grid_backend.model.Point;
 import com.c31.flight_grid_backend.model.AircraftEvent;
 import com.c31.flight_grid_backend.repository.AircraftRedisRepository;
+import com.c31.flight_grid_backend.service.IUserService;
 import com.c31.flight_grid_backend.utils.AircraftSpeedUtils;
 import lombok.RequiredArgsConstructor;
 
@@ -25,7 +27,7 @@ public class AircraftService {
 
     private final SimpMessagingTemplate messagingTemplate;
     private final AircraftRedisRepository aircraftRepository;
-
+    private final IUserService userService;
     // ==================== GET ====================
 
     public List<Aircraft> getAllAircrafts() {
@@ -63,11 +65,11 @@ public class AircraftService {
 
     // ==================== ADD AIRCRAFT ====================
 
-    public synchronized Aircraft addAircraft(
-            Aircraft aircraft,
-            Long userId,
-            String username
-    ) {
+    public synchronized Aircraft addAircraft(Aircraft aircraft) {
+
+        // Lấy người dùng đang đăng nhập
+        User user = userService.getCurrentUser();
+
         if (aircraft.getId() == null
                 || aircraft.getId().isBlank()) {
 
@@ -79,15 +81,17 @@ public class AircraftService {
 
         aircraft.setId(aircraft.getId().trim());
 
-        // Gán thông tin người tạo từ backend
-        aircraft.setCreatedBy(userId);
-        aircraft.setCreatedByUsername(username);
+        // Gán thông tin người tạo tại Service
+        aircraft.setCreatedBy(user.getId());
+        aircraft.setCreatedByUsername(user.getUsername());
 
+        // Gán tên mặc định
         if (aircraft.getName() == null
                 || aircraft.getName().isBlank()) {
             aircraft.setName(aircraft.getId());
         }
 
+        // Kiểm tra danh sách point
         if (aircraft.getPoints() == null
                 || aircraft.getPoints().isEmpty()) {
 
@@ -98,18 +102,24 @@ public class AircraftService {
         }
 
         aircraft.getPoints().forEach(this::validatePoint);
+
+        // Tính tốc độ
         recalculateSpeed(aircraft);
+
+        // Lưu Redis
         if (!aircraftRepository.saveIfAbsent(aircraft)) {
+
             throw new ResponseStatusException(
                     HttpStatus.CONFLICT,
                     "Aircraft đã tồn tại: " + aircraft.getId()
             );
         }
 
+        // Đồng bộ WebSocket
         broadcast(
                 AircraftEventType.ADD_AIRCRAFT,
                 aircraft,
-                userId
+                user.getId()
         );
 
         return aircraft;
@@ -119,16 +129,19 @@ public class AircraftService {
 
     public synchronized Aircraft addPoint(
             String aircraftId,
-            Point point,
-            Long userId
+            Point point
     ) {
+        Long userId = userService.getCurrentUserId();
 
-        Aircraft aircraft = getOwnedAircraft(aircraftId, userId);
+        Aircraft aircraft = getOwnedAircraft(
+                aircraftId,
+                userId
+        );
 
         validatePoint(point);
 
         aircraft.getPoints().add(point);
-        // Tính lại tốc độ
+
         recalculateSpeed(aircraft);
 
         aircraftRepository.save(aircraft);
@@ -137,7 +150,8 @@ public class AircraftService {
                 AircraftEventType.ADD_POINT,
                 Map.of(
                         "aircraftId", aircraftId,
-                        "point", point
+                        "point", point,
+                        "speed", aircraft.getSpeed()
                 ),
                 userId
         );
@@ -153,14 +167,11 @@ public class AircraftService {
     }
     // ==================== UNDO POINT ====================
 
-    public synchronized Aircraft undoPoint(
-            String aircraftId,
-            Long userId
-    ) {
-        Aircraft aircraft = getOwnedAircraft(
-                aircraftId,
-                userId
-        );
+    public synchronized Aircraft undoPoint(String aircraftId) {
+
+        Long userId = userService.getCurrentUserId();
+
+        Aircraft aircraft = getOwnedAircraft(aircraftId, userId);
 
         List<Point> points = aircraft.getPoints();
 
@@ -174,9 +185,9 @@ public class AircraftService {
         // Xóa point cuối cùng
         points.remove(points.size() - 1);
 
-        // Nếu không còn point thì xóa luôn aircraft
+        // Không còn point thì xóa luôn aircraft
         if (points.isEmpty()) {
-            deleteAircraft(aircraftId, userId);
+            deleteAircraftInternal(aircraftId, userId);
             return null;
         }
 
@@ -203,13 +214,11 @@ public class AircraftService {
 
     public synchronized Aircraft deletePoint(
             String aircraftId,
-            int pointIndex,
-            Long userId
+            int pointIndex
     ) {
-        Aircraft aircraft = getOwnedAircraft(
-                aircraftId,
-                userId
-        );
+        Long userId = userService.getCurrentUserId();
+
+        Aircraft aircraft = getOwnedAircraft(aircraftId, userId);
 
         List<Point> points = aircraft.getPoints();
 
@@ -220,11 +229,12 @@ public class AircraftService {
             );
         }
 
+        // Xóa point theo index
         points.remove(pointIndex);
 
-        // Xóa aircraft nếu không còn point
+        // Không còn point thì xóa aircraft
         if (points.isEmpty()) {
-            deleteAircraft(aircraftId, userId);
+            deleteAircraftInternal(aircraftId, userId);
             return null;
         }
 
@@ -247,39 +257,41 @@ public class AircraftService {
 
     // ==================== CLEAR POINTS ====================
 
-    public synchronized Aircraft clearPoints(
-            String aircraftId,
-            Long userId
-    ) {
-        deleteAircraft(aircraftId, userId);
+    public synchronized void clearPoints(String aircraftId) {
 
-        return null;
+        Long userId = userService.getCurrentUserId();
+
+        // Kiểm tra tồn tại và quyền sở hữu
+        getOwnedAircraft(aircraftId, userId);
+
+        // Xóa aircraft
+        deleteAircraftInternal(aircraftId, userId);
     }
     public synchronized Aircraft updateSpeed(
             String aircraftId,
-            Double speed,
-            Long userId
+            Double speed
     ) {
-        if (
-                speed == null
-                        || !Double.isFinite(speed)
-                        || speed < 0
-        ) {
+        Long userId = userService.getCurrentUserId();
+
+        if (speed == null
+                || !Double.isFinite(speed)
+                || speed < 0) {
+
             throw new ResponseStatusException(
                     HttpStatus.BAD_REQUEST,
                     "Tốc độ không hợp lệ"
             );
         }
 
-        Aircraft aircraft = getOwnedAircraft(
-                aircraftId,
-                userId
-        );
+        Aircraft aircraft = getOwnedAircraft(aircraftId, userId);
 
+        // Cập nhật tốc độ
         aircraft.setSpeed(speed);
 
+        // Lưu Redis
         aircraftRepository.save(aircraft);
 
+        // Đồng bộ WebSocket
         broadcast(
                 AircraftEventType.UPDATE_SPEED,
                 Map.of(
@@ -293,26 +305,25 @@ public class AircraftService {
     }
     // ==================== DELETE AIRCRAFT ====================
 
-    public synchronized void deleteAircraft(
-            String aircraftId,
-            Long userId
-    ) {
+    public synchronized void deleteAircraft(String aircraftId) {
+
+        Long userId = userService.getCurrentUserId();
+
         // Kiểm tra tồn tại và quyền sở hữu
         getOwnedAircraft(aircraftId, userId);
 
-        // Xóa khỏi Redis
-        aircraftRepository.deleteById(aircraftId);
-
-        // Thông báo cho tất cả client
-        broadcast(
-                AircraftEventType.DELETE_AIRCRAFT,
-                Map.of(
-                        "aircraftId", aircraftId
-                ),
-                userId
-        );
+        // Xóa aircraft
+        deleteAircraftInternal(aircraftId, userId);
     }
+    public List<Aircraft> getMyAircrafts() {
 
+        Long userId = userService.getCurrentUserId();
+
+        return aircraftRepository.findByCreatedBy(userId)
+                .stream()
+                .sorted(Comparator.comparing(Aircraft::getId))
+                .toList();
+    }
     // ==================== VALIDATION ====================
 
     private Aircraft getOwnedAircraft(
@@ -376,7 +387,22 @@ public class AircraftService {
             );
         }
     }
+    private void deleteAircraftInternal(
+            String aircraftId,
+            Long userId
+    ) {
+        // Xóa khỏi Redis
+        aircraftRepository.deleteById(aircraftId);
 
+        // Thông báo cho tất cả client
+        broadcast(
+                AircraftEventType.DELETE_AIRCRAFT,
+                Map.of(
+                        "aircraftId", aircraftId
+                ),
+                userId
+        );
+    }
     // ==================== WEBSOCKET ====================
 
     private <T> void broadcast(

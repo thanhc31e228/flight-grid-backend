@@ -19,12 +19,16 @@ import com.c31.flight_grid_backend.service.IUserService;
 import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.http.HttpStatus;
+import org.springframework.security.authentication.AnonymousAuthenticationToken;
+import org.springframework.security.core.Authentication;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
 import java.util.stream.Collectors;
@@ -124,17 +128,42 @@ public class UserServiceImpl implements IUserService {
 
     @Override
     public UserResponse getInfo() {
-        String email= SecurityContextHolder.getContext().getAuthentication().getName();
-        User user = userRepo.findByUsername(email).orElseThrow(() -> {
-            log.error("User not found");
-            return new ResourceNotFoundException("User not found");
-        });
-        return userMapper.toUserResponse(user);
+        return userMapper.toUserResponse(getCurrentUser());
     }
 
     @Override
     public List<User> getAllUser() {
         return userRepo.findAll();
+    }
+
+    @Override
+    public User getCurrentUser() {
+
+        Authentication authentication = SecurityContextHolder
+                .getContext()
+                .getAuthentication();
+
+        if (authentication == null
+                || !authentication.isAuthenticated()
+                || authentication instanceof AnonymousAuthenticationToken) {
+
+            throw new UnauthorizedException(
+                    "Bạn chưa đăng nhập"
+            );
+        }
+
+        String username = authentication.getName();
+
+        return userRepo.findByUsername(username)
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.UNAUTHORIZED,
+                        "Không tìm thấy người dùng"
+                ));
+    }
+
+    @Override
+    public Long getCurrentUserId() {
+        return getCurrentUser().getId();
     }
 
     @Override
