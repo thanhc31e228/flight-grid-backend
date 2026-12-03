@@ -52,7 +52,7 @@ public class UserServiceImpl implements IUserService {
         user.setPassword(passwordEncoder.encode(user.getPassword()));
         user.setFullName(userRegister.getUsername());
         user = userRepo.save(user);
-        user.setStatus(UserStatus.NONE);
+        user.setStatus(UserStatus.ACTIVE);
         Role role = roleService.findRoleByName("user");
         // user tao moi se co role la user
         userHasRoleService.saveUserHasRole(user, role);

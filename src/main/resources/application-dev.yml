@@ -1,24 +1,31 @@
+
 server:
-  port: 8080
+  port: ${SERVER_PORT:8080}
+  address: ${SERVER_ADDRESS:0.0.0.0}
+
 spring:
   data:
     redis:
-      host: localhost
-      port: 6379
-      timeout: 5000ms
-      database: 0
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+      timeout: ${REDIS_TIMEOUT:5000ms}
+      database: ${REDIS_DATABASE:0}
+
   datasource:
-    url: jdbc:mysql://localhost:3306/flight-grid
-    username: root
-    password: 12345678
+    url: ${DB_URL:jdbc:mysql://localhost:3306/flight-grid}
+    username: ${DB_USERNAME:root}
+    password: ${DB_PASSWORD:12345678}
+
   jpa:
-    show-sql: true
+    show-sql: ${SHOW_SQL:false}
     hibernate:
-      ddl-auto: update
+      ddl-auto: ${DDL_AUTO:update}
     generate-ddl: false
+
 app:
   redis:
-    ttl-hours: 24
+    ttl-hours: ${REDIS_TTL_HOURS:24}
+
 jwt:
   expirationMinutes: ${JWT_EXPIRATION_MS:1440}
   accessKey: ${JWT_ACCESS_KEY:f0mDtrSt+bRlEszLhbyn97P8a9gRqBHO3/ZR2D5QR0Q=}
@@ -27,6 +34,6 @@ jwt:
   resetPasswordKey: ${JWT_RESET_PASSWORD_KEY:cFBkgC3N9GEbKwNope8/ed9kK6Id4oNYAtVIjtcW0mA=}
   invitationKey: ${JWT_INVITATION_KEY:Q2HKzJI3GvYDayyxtX/8x5976PVnrj8aXU8b6RPXjNc=}
   expiryDay: ${JWT_EXPIRATION_DAY:14}
-  expirationMinutesConfirm: ${JWT_EXPIRATION_MS_CONFIRM:10} #thoi gian ton tai cua token confirm
-  expirationMinutesResetPassword: ${JWT_EXPIRATION_MS_RESET_PASSWORD:10} #thoi gian ton tai cua token reset password
-  expirationDayInvitation: ${JWT_EXPIRATION_DAY_INVITATION:7} #thoi gian ton tai cua token moi thanh vien
+  expirationMinutesConfirm: ${JWT_EXPIRATION_MS_CONFIRM:10}
+  expirationMinutesResetPassword: ${JWT_EXPIRATION_MS_RESET_PASSWORD:10}
+  expirationDayInvitation: ${JWT_EXPIRATION_DAY_INVITATION:7}
