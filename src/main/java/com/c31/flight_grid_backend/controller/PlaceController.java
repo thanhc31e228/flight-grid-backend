@@ -1,6 +1,8 @@
+
 package com.c31.flight_grid_backend.controller;
 
 import com.c31.flight_grid_backend.dto.request.CreatePlaceRequest;
+import com.c31.flight_grid_backend.dto.request.UpdatePlaceRequest;
 import com.c31.flight_grid_backend.dto.response.PlaceResponse;
 import com.c31.flight_grid_backend.service.IPlaceService;
 
@@ -51,6 +53,19 @@ public class PlaceController {
         return ResponseEntity
                 .status(HttpStatus.CREATED)
                 .body(placeService.addPlace(request));
+    }
+
+    // ==================== UPDATE PLACE ====================
+
+    @PutMapping("/{id}")
+    public ResponseEntity<PlaceResponse> updatePlace(
+            @PathVariable("id") String id,
+            @RequestBody UpdatePlaceRequest request
+    ) {
+
+        return ResponseEntity.ok(
+                placeService.updatePlace(id, request)
+        );
     }
 
     // ==================== DELETE PLACE ====================

@@ -12,6 +12,10 @@ public class PlaceResponse {
 
     private String name;
 
+    private String locationName;
+
+    private String commander;
+
     private String phone;
 
     private Double lat;

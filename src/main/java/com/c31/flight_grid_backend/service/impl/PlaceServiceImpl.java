@@ -1,7 +1,9 @@
+
 package com.c31.flight_grid_backend.service.impl;
 
 import com.c31.flight_grid_backend.common.PlaceEventType;
 import com.c31.flight_grid_backend.dto.request.CreatePlaceRequest;
+import com.c31.flight_grid_backend.dto.request.UpdatePlaceRequest;
 import com.c31.flight_grid_backend.dto.response.PlaceResponse;
 import com.c31.flight_grid_backend.entity.Place;
 import com.c31.flight_grid_backend.exception.ResourceNotFoundException;
@@ -66,15 +68,24 @@ public class PlaceServiceImpl implements IPlaceService {
 
         Long userId = userService.getCurrentUserId();
 
-        validateRequest(request);
+        if (request == null) {
+            throw badRequest("Dữ liệu địa điểm không hợp lệ");
+        }
+
+        validateRequest(
+                request.getName(),
+                request.getLocationName(),
+                request.getCommander(),
+                request.getPhone(),
+                request.getLat(),
+                request.getLng()
+        );
 
         Place place = Place.builder()
                 .name(request.getName().trim())
-                .phone(
-                        request.getPhone() == null
-                                ? ""
-                                : request.getPhone().trim()
-                )
+                .locationName(request.getLocationName().trim())
+                .commander(trimOrEmpty(request.getCommander()))
+                .phone(trimOrEmpty(request.getPhone()))
                 .lat(request.getLat())
                 .lng(request.getLng())
                 .build();
@@ -85,6 +96,68 @@ public class PlaceServiceImpl implements IPlaceService {
 
         broadcastAfterCommit(
                 PlaceEventType.ADD_PLACE,
+                response,
+                userId
+        );
+
+        return response;
+    }
+
+    // ==================== UPDATE PLACE ====================
+
+    @Override
+    @Transactional
+    public PlaceResponse updatePlace(
+            String id,
+            UpdatePlaceRequest request
+    ) {
+
+        Long userId = userService.getCurrentUserId();
+
+        if (request == null) {
+            throw badRequest("Dữ liệu cập nhật không hợp lệ");
+        }
+
+        validateRequest(
+                request.getName(),
+                request.getLocationName(),
+                request.getCommander(),
+                request.getPhone(),
+                request.getLat(),
+                request.getLng()
+        );
+
+        // Tìm địa điểm hiện tại
+        Place place = findPlaceById(id);
+
+        // Cập nhật toàn bộ thuộc tính, ngoại trừ ID
+        place.setName(request.getName().trim());
+
+        place.setLocationName(
+                request.getLocationName().trim()
+        );
+
+        place.setCommander(
+                trimOrEmpty(request.getCommander())
+        );
+
+        place.setPhone(
+                trimOrEmpty(request.getPhone())
+        );
+
+        place.setLat(request.getLat());
+
+        place.setLng(request.getLng());
+
+        // Không gọi place.setId()
+
+        Place savedPlace = placeRepo.save(place);
+
+        PlaceResponse response = toResponse(savedPlace);
+
+        // Thông báo cho các máy đang kết nối WebSocket
+        broadcastAfterCommit(
+                PlaceEventType.UPDATE_PLACE,
                 response,
                 userId
         );
@@ -125,44 +198,60 @@ public class PlaceServiceImpl implements IPlaceService {
 
     // ==================== VALIDATION ====================
 
-    private void validateRequest(CreatePlaceRequest request) {
+    private void validateRequest(
+            String name,
+            String locationName,
+            String commander,
+            String phone,
+            Double lat,
+            Double lng
+    ) {
 
-        if (request == null) {
-            throw new ResponseStatusException(
-                    HttpStatus.BAD_REQUEST,
-                    "Dữ liệu địa điểm không hợp lệ"
+        // Tên hiển thị
+        if (name == null || name.isBlank()) {
+            throw badRequest(
+                    "Tên hiển thị không được để trống"
             );
         }
 
-        if (request.getName() == null
-                || request.getName().isBlank()) {
+        if (name.trim().length() > 255) {
+            throw badRequest(
+                    "Tên hiển thị không được vượt quá 255 ký tự"
+            );
+        }
 
-            throw new ResponseStatusException(
-                    HttpStatus.BAD_REQUEST,
+        // Tên địa điểm đầy đủ
+        if (locationName == null || locationName.isBlank()) {
+            throw badRequest(
                     "Tên địa điểm không được để trống"
             );
         }
 
-        if (request.getName().trim().length() > 255) {
-
-            throw new ResponseStatusException(
-                    HttpStatus.BAD_REQUEST,
+        if (locationName.trim().length() > 255) {
+            throw badRequest(
                     "Tên địa điểm không được vượt quá 255 ký tự"
             );
         }
 
-        if (request.getPhone() != null
-                && request.getPhone().trim().length() > 30) {
+        // Người chỉ huy
+        if (commander != null
+                && commander.trim().length() > 255) {
 
-            throw new ResponseStatusException(
-                    HttpStatus.BAD_REQUEST,
+            throw badRequest(
+                    "Tên người chỉ huy không được vượt quá 255 ký tự"
+            );
+        }
+
+        // Số điện thoại
+        if (phone != null
+                && phone.trim().length() > 30) {
+
+            throw badRequest(
                     "Số điện thoại không hợp lệ"
             );
         }
 
-        Double lat = request.getLat();
-        Double lng = request.getLng();
-
+        // Tọa độ
         if (lat == null
                 || lng == null
                 || !Double.isFinite(lat)
@@ -172,11 +261,27 @@ public class PlaceServiceImpl implements IPlaceService {
                 || lng < -180
                 || lng > 180) {
 
-            throw new ResponseStatusException(
-                    HttpStatus.BAD_REQUEST,
+            throw badRequest(
                     "Tọa độ địa điểm không hợp lệ"
             );
         }
+    }
+
+    // ==================== HELPERS ====================
+
+    private String trimOrEmpty(String value) {
+
+        return value == null ? "" : value.trim();
+    }
+
+    private ResponseStatusException badRequest(
+            String message
+    ) {
+
+        return new ResponseStatusException(
+                HttpStatus.BAD_REQUEST,
+                message
+        );
     }
 
     // ==================== MAPPER ====================
@@ -186,7 +291,13 @@ public class PlaceServiceImpl implements IPlaceService {
         return PlaceResponse.builder()
                 .id(place.getId())
                 .name(place.getName())
-                .phone(place.getPhone())
+                .locationName(
+                        trimOrEmpty(place.getLocationName())
+                )
+                .commander(
+                        trimOrEmpty(place.getCommander())
+                )
+                .phone(trimOrEmpty(place.getPhone()))
                 .lat(place.getLat())
                 .lng(place.getLng())
                 .build();
@@ -206,19 +317,25 @@ public class PlaceServiceImpl implements IPlaceService {
                     @Override
                     public void afterCommit() {
 
-                        PlaceEvent<T> event = PlaceEvent.<T>builder()
-                                .type(type)
-                                .payload(payload)
-                                .userId(userId)
-                                .timestamp(System.currentTimeMillis())
-                                .build();
+                        PlaceEvent<T> event =
+                                PlaceEvent.<T>builder()
+                                        .type(type)
+                                        .payload(payload)
+                                        .userId(userId)
+                                        .timestamp(
+                                                System.currentTimeMillis()
+                                        )
+                                        .build();
 
                         try {
+
                             messagingTemplate.convertAndSend(
                                     PLACE_TOPIC,
                                     event
                             );
+
                         } catch (Exception e) {
+
                             log.error(
                                     "Không thể broadcast place event: {}",
                                     type,

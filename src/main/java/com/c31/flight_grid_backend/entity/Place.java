@@ -18,8 +18,17 @@ public class Place {
     @Column(length = 36)
     private String id;
 
+    // Tên hiển thị
     @Column(nullable = false, length = 255)
     private String name;
+
+    // Tên địa điểm đầy đủ
+    @Column(name = "location_name", length = 255)
+    private String locationName;
+
+    // Người chỉ huy
+    @Column(length = 255)
+    private String commander;
 
     @Column(length = 30)
     private String phone;
