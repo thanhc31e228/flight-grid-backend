@@ -4,6 +4,8 @@ public enum ExerciseEventType {
 
     START,
     POINT,
-    STOP
+    STOP,
+    PAUSE,
+    RESUME
 
 }
