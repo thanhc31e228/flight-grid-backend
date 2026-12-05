@@ -22,12 +22,15 @@ public class User extends BaseEntity implements UserDetails {
     private String username;
     @Column(columnDefinition = "TEXT")
     private String password;
-    @Column(nullable = false)
-    private String fullName;
     @Enumerated(EnumType.STRING)
     @Column(name = "status")
     private UserStatus status;
-    @OneToMany(mappedBy = "user", fetch = FetchType.EAGER)
+    @OneToMany(
+            mappedBy = "user",
+            fetch = FetchType.EAGER,
+            cascade = CascadeType.ALL,
+            orphanRemoval = true
+    )
     private Set<UserHasRole> roles = new HashSet<>();
 
     @Override

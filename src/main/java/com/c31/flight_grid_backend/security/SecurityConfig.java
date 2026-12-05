@@ -75,6 +75,10 @@ public class SecurityConfig implements WebMvcConfigurer {
                         authorizeRequests
                                 .requestMatchers(HttpMethod.GET, "/api/v1/shared-link/*").permitAll()
                                 .requestMatchers(WHITE_LIST).permitAll()
+                                .requestMatchers(
+                                        "/api/v1/users",
+                                        "/api/v1/users/**"
+                                ).hasAuthority("admin")
                                 .anyRequest().authenticated()
                 ).sessionManagement(manager -> manager.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authenticationProvider(provider()).addFilterBefore(requestFilter, UsernamePasswordAuthenticationFilter.class);

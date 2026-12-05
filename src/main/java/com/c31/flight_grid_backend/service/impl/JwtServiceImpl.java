@@ -4,7 +4,6 @@ import com.c31.flight_grid_backend.common.TokenType;
 import com.c31.flight_grid_backend.exception.InvalidDataException;
 import com.c31.flight_grid_backend.exception.UnauthorizedException;
 import com.c31.flight_grid_backend.service.IJwtService;
-
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.ExpiredJwtException;
 import io.jsonwebtoken.Jwts;
@@ -17,6 +16,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
+
 import javax.crypto.SecretKey;
 import java.util.Date;
 import java.util.HashMap;
@@ -110,6 +110,7 @@ public class JwtServiceImpl implements IJwtService {
                 .signWith(getKey(tokenType))
                 .compact();
     }
+
     private SecretKey getKey(TokenType type) {
         String key = switch (type) {
             case ACCESS_TOKEN -> accessKey;
@@ -132,11 +133,13 @@ public class JwtServiceImpl implements IJwtService {
             default -> throw new UnauthorizedException("Invalid token type");
         };
     }
+
     // ham Function nhan vao kieu T (Claims) va tra ve kieu R(gia tri tra ve cua ham claimsExtractor.apply(claims))
     private <T> T extractClaims(TokenType type, String token, Function<Claims, T> claimsExtractor) {
         final Claims claims = extractAllClaim(token, type);
         return claimsExtractor.apply(claims);
     }
+
     private Claims extractAllClaim(String token, TokenType type) {
         try {
             return Jwts.parser()
@@ -146,10 +149,12 @@ public class JwtServiceImpl implements IJwtService {
             throw new AccessDeniedException("Access denied!, error: " + e.getMessage());
         }
     }
+
     private String generateRefreshToken(Map<String, Object> claims, String username) {
         log.info("Generate refresh token for username: {}", username);
         return generateToken(REFRESH_TOKEN, claims, username);
     }
+
     private String generateAccessToken(Map<String, Object> claims, String username) {
         log.info("Generate access token for username: {}", username);
         return generateToken(ACCESS_TOKEN, claims, username);

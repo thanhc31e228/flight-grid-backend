@@ -14,5 +14,6 @@ public interface UserMapper {
     User registerToUser(UserRegister userRegister);
 
     @Mapping(target = "createdAt", source = "createdAt")
+    @Mapping(target = "roles", ignore = true)
     UserResponse toUserResponse(User user);
 }
