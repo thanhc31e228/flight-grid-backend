@@ -32,4 +32,7 @@ public class ExerciseEvent {
     private String username;
 
     private Long timestamp;
+    private Long startOffset;
+
+    private Long elapsedMs;
 }
