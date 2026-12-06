@@ -14,5 +14,6 @@ public enum AircraftEventType {
     CLEAR_POINTS,
 
     DELETE_AIRCRAFT,
-    UPDATE_SPEED
+    UPDATE_SPEED,
+    UPDATE_AIRCRAFT_STATUS
 }

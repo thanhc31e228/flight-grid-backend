@@ -1,10 +1,11 @@
 package com.c31.flight_grid_backend.controller;
 
 import com.c31.flight_grid_backend.dto.request.UpdateAircraftSpeedRequest;
+import com.c31.flight_grid_backend.dto.request.UpdateAircraftStatusRequest;
 import com.c31.flight_grid_backend.model.Aircraft;
 import com.c31.flight_grid_backend.model.Point;
 import com.c31.flight_grid_backend.service.impl.AircraftService;
-
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 
 import org.springframework.http.HttpStatus;
@@ -145,5 +146,17 @@ public class AircraftController {
         return ResponseEntity.ok(
                 aircraftService.updateSpeed(id, request.getSpeed())
         );
+    }
+    @PatchMapping("/{id}/status")
+    public ResponseEntity<Aircraft> updateStatus(
+            @PathVariable String id,
+            @Valid @RequestBody UpdateAircraftStatusRequest request
+    ) {
+        Aircraft aircraft = aircraftService.updateStatus(
+                id,
+                request.getStatus()
+        );
+
+        return ResponseEntity.ok(aircraft);
     }
 }

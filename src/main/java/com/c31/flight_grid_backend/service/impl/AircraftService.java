@@ -5,11 +5,14 @@ import com.c31.flight_grid_backend.entity.User;
 import com.c31.flight_grid_backend.exception.ResourceNotFoundException;
 import com.c31.flight_grid_backend.exception.UnauthorizedException;
 import com.c31.flight_grid_backend.model.Aircraft;
+import com.c31.flight_grid_backend.model.AircraftStatus;
 import com.c31.flight_grid_backend.model.Point;
 import com.c31.flight_grid_backend.model.AircraftEvent;
 import com.c31.flight_grid_backend.repository.AircraftRedisRepository;
+import com.c31.flight_grid_backend.service.IAircraftService;
 import com.c31.flight_grid_backend.service.IUserService;
 import com.c31.flight_grid_backend.utils.AircraftSpeedUtils;
+import jakarta.validation.constraints.NotNull;
 import lombok.RequiredArgsConstructor;
 
 import org.springframework.http.HttpStatus;
@@ -21,7 +24,7 @@ import java.util.*;
 
 @Service
 @RequiredArgsConstructor
-public class AircraftService {
+public class AircraftService implements IAircraftService {
 
     private static final String AIRCRAFT_TOPIC = "/topic/aircraft";
 
@@ -422,5 +425,56 @@ public class AircraftService {
                 AIRCRAFT_TOPIC,
                 event
         );
+    }
+
+    @Override
+    public Aircraft updateStatus(
+            String aircraftId,
+            AircraftStatus status
+    ) {
+        if (status == null) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Trạng thái không hợp lệ"
+            );
+        }
+
+        // Lấy máy bay và kiểm tra quyền sở hữu
+        Aircraft aircraft = getOwnedAircraft(aircraftId, userService.getCurrentUserId());
+
+        if (aircraft.getPoints() == null
+                || aircraft.getPoints().isEmpty()) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Tốp chưa có tọa độ"
+            );
+        }
+
+        aircraft.setStatus(status);
+
+        aircraftRepository.save(aircraft);
+
+        // Phát WebSocket
+//        publishAircraftEvent(
+//                "UPDATE_AIRCRAFT_STATUS",
+//                Map.of(
+//                        "aircraftId", aircraftId,
+//                        "status", status.name()
+//                )
+//        );
+        messagingTemplate.convertAndSend(
+                AIRCRAFT_TOPIC,
+                new AircraftEvent<>(
+                        AircraftEventType.UPDATE_AIRCRAFT_STATUS,
+                        Map.of(
+                                "aircraftId", aircraftId,
+                                "status", status.name()
+                        ),
+                        userService.getCurrentUserId(),
+                        System.currentTimeMillis()
+                )
+        );
+
+        return aircraft;
     }
 }
