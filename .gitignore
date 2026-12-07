@@ -23,6 +23,7 @@ target/
 /nbproject/private/
 /nbbuild/
 /dist/
+/map-data/
 /nbdist/
 /.nb-gradle/
 build/

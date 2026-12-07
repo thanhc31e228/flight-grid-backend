@@ -1,13 +1,94 @@
 services:
+  backend:
+    image: flight-grid-backend:1.0
+    container_name: flight-grid-backend
+    restart: unless-stopped
+
+    ports:
+      - "8080:8080"
+
+    environment:
+      SERVER_PORT: 8080
+      SERVER_ADDRESS: 0.0.0.0
+
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      REDIS_TIMEOUT: 5000ms
+      REDIS_DATABASE: 0
+      REDIS_TTL_HOURS: 24
+
+      DB_URL: jdbc:mysql://mysql:3306/flight-grid
+      DB_USERNAME: ${DB_USERNAME}
+      DB_PASSWORD: ${DB_PASSWORD}
+
+      SHOW_SQL: "false"
+      DDL_AUTO: update
+
+      JWT_ACCESS_KEY: ${JWT_ACCESS_KEY}
+      JWT_REFRESH_KEY: ${JWT_REFRESH_KEY}
+      JWT_CONFIRMATION_KEY: ${JWT_CONFIRMATION_KEY}
+      JWT_RESET_PASSWORD_KEY: ${JWT_RESET_PASSWORD_KEY}
+      JWT_INVITATION_KEY: ${JWT_INVITATION_KEY}
+
+    depends_on:
+      redis:
+        condition: service_healthy
+      mysql:
+        condition: service_healthy
+
   redis:
     image: redis:7-alpine
     container_name: flight-grid-redis
     restart: unless-stopped
+
     ports:
       - "127.0.0.1:6379:6379"
+
     volumes:
       - redis-data:/data
+
     command: redis-server --appendonly yes
 
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  mysql:
+    image: mysql:8.4
+    container_name: flight-grid-mysql
+    restart: unless-stopped
+
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
+      MYSQL_DATABASE: flight-grid
+      MYSQL_USER: ${DB_USERNAME}
+      MYSQL_PASSWORD: ${DB_PASSWORD}
+
+    volumes:
+      - mysql-data:/var/lib/mysql
+
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - mysql -h 127.0.0.1 -u "$$MYSQL_USER" --password="$$MYSQL_PASSWORD" "$$MYSQL_DATABASE" -e "SELECT 1" > /dev/null 2>&1
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 30s
+  map-server:
+    image: maptiler/tileserver-gl-light:latest
+    container_name: map-server
+    restart: unless-stopped
+
+    ports:
+      - "8081:8080"
+
+    volumes:
+      - ./map-data:/data
+
+    command: [ "--file", "vietnam.mbtiles" ]
 volumes:
   redis-data:
+  mysql-data:

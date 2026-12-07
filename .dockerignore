@@ -1,0 +1,9 @@
+.git
+.idea
+.vscode
+.mvn
+src
+*.md
+*.tar
+*.log
+.env
